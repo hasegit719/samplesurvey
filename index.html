@@ -320,6 +320,10 @@
             groups.forEach((group, index) => {
                 const name = group.querySelector('.series-name').value || `系統 ${index + 1}`;
                 const rawText = group.querySelector('.series-data').value;
+                
+                // データが空の場合は処理をスキップ（0の目盛りに線が残る現象を防ぐ）
+                if (!rawText.trim()) return;
+
                 const rawDataArray = rawText.trim().split(/[\s,]+/);
                 const stats = calculateStats(rawDataArray);
                 
@@ -327,6 +331,7 @@
                     plotData.push({
                         type: 'box',
                         name: name,
+                        y: [name], // Y軸のカテゴリとして系統名を指定（これで重ならずに並び、左に名前が出る）
                         q1: [stats.q1],
                         median: [stats.median],
                         q3: [stats.q3],
@@ -337,14 +342,6 @@
                     });
                 }
             });
-
-            if (plotData.length === 0) {
-                plotData.push({
-                    type: 'box',
-                    name: 'データなし',
-                    q1: [], median: [], q3: [], lowerfence: [], upperfence: [], orientation: 'h'
-                });
-            }
 
             const minScale = document.getElementById('scale-min').value;
             const maxScale = document.getElementById('scale-max').value;
@@ -357,7 +354,8 @@
                     zeroline: false
                 },
                 yaxis: {
-                    autorange: 'reversed'
+                    autorange: 'reversed',
+                    type: 'category' // Y軸をカテゴリとして扱うよう明示
                 },
                 margin: { l: 120, r: 40, t: 60, b: 60 },
                 showlegend: false
