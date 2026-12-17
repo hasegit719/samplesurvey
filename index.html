@@ -115,14 +115,23 @@
             padding-top: 15px;
             border-top: 1px dashed var(--border-color);
         }
-        .scale-control {
+        .scale-control-group {
             display: flex;
-            align-items: center;
+            flex-direction: column;
             gap: 10px;
             margin-bottom: 15px;
         }
-        .scale-control input {
-            width: 80px;
+        .scale-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .scale-row label {
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+        .scale-row input {
+            width: 120px;
             padding: 5px;
             border: 1px solid var(--border-color);
             border-radius: 4px;
@@ -184,7 +193,7 @@
             background: white;
         }
         :fullscreen .fullscreen-btn {
-            display: none; /* フルスクリーン中は拡大ボタンを隠す */
+            display: none;
         }
     </style>
 </head>
@@ -206,14 +215,23 @@
             <button class="btn-outline" onclick="addDataGroup()">＋ 系統を追加する</button>
 
             <div class="controls">
-                <h2>目盛りの設定 (任意)</h2>
-                <div class="scale-control">
-                    <label>最小値:</label>
-                    <input type="number" id="scale-min" placeholder="自動">
-                    <label>最大値:</label>
-                    <input type="number" id="scale-max" placeholder="自動">
+                <h2>目盛りの設定 (スピンボタンで即時反映)</h2>
+                <div class="scale-control-group">
+                    <div class="scale-row">
+                        <label>最小値:</label>
+                        <!-- oninputを追加し、step="1"でスピンボタンの増減を有効化 -->
+                        <input type="number" id="scale-min" placeholder="自動" step="1" oninput="drawGraph()">
+                    </div>
+                    <div class="scale-row">
+                        <label>最大値:</label>
+                        <input type="number" id="scale-max" placeholder="自動" step="1" oninput="drawGraph()">
+                    </div>
+                    <div class="scale-row">
+                        <label>目盛り間隔:</label>
+                        <input type="number" id="scale-step" placeholder="自動" step="1" min="0.1" oninput="drawGraph()">
+                    </div>
                 </div>
-                <button onclick="drawGraph()">グラフを作成・更新する</button>
+                <button onclick="drawGraph()">グラフを更新する</button>
             </div>
         </aside>
 
@@ -229,15 +247,12 @@
     <script>
         let groupCount = 0;
 
-        // 初期化処理
         window.onload = () => {
-            // 初期状態で2つの入力欄を用意しておく
             addDataGroup('1組');
             addDataGroup('2組');
-            drawGraph(); // 空のグラフを描画
+            drawGraph();
         };
 
-        // 入力グループを追加する関数
         function addDataGroup(defaultName = '') {
             groupCount++;
             const container = document.getElementById('data-container');
@@ -249,34 +264,33 @@
             div.innerHTML = `
                 <button class="btn-remove" onclick="removeDataGroup('group-${groupCount}')">削除</button>
                 <label>系統名 (クラス名など)</label>
-                <input type="text" class="series-name" value="${defaultName}" placeholder="例: 1組">
+                <!-- oninputで名前変更時も即時反映 -->
+                <input type="text" class="series-name" value="${defaultName}" placeholder="例: 1組" oninput="drawGraph()">
                 <label>データ (スプレッドシートから列ごと貼り付け)</label>
-                <textarea class="series-data" placeholder="ここにデータを貼り付けます&#10;(改行・スペース・カンマ区切り対応)"></textarea>
+                <!-- oninputでデータ入力時も即時反映 -->
+                <textarea class="series-data" placeholder="ここにデータを貼り付けます&#10;(改行・スペース・カンマ区切り対応)" oninput="drawGraph()"></textarea>
             `;
             container.appendChild(div);
         }
 
-        // 入力グループを削除する関数
         function removeDataGroup(id) {
             const el = document.getElementById(id);
-            if (el) el.remove();
+            if (el) {
+                el.remove();
+                drawGraph(); // 削除時にもグラフを更新
+            }
         }
 
-        // 中央値を求める関数（日本の標準的な中学校の四分位数定義に基づく）
         function getMedian(arr) {
             if (arr.length === 0) return 0;
             const mid = Math.floor(arr.length / 2);
-            // 偶数個の場合は中央の2つの平均、奇数個の場合は中央の値
             return arr.length % 2 !== 0 ? arr[mid] : (arr[mid - 1] + arr[mid]) / 2;
         }
 
-        // 5数要約を計算する関数（中学校数学の定義に準拠）
         function calculateStats(rawData) {
-            // 数値に変換し、NaN（空白や文字）を除外
             let data = rawData.map(Number).filter(n => !isNaN(n));
             if (data.length === 0) return null;
 
-            // 昇順に並び替え
             data.sort((a, b) => a - b);
             const n = data.length;
 
@@ -284,7 +298,6 @@
             const max = data[n - 1];
             const median = getMedian(data);
 
-            // 第1四分位数と第3四分位数の計算（中央の値を「除く」方法）
             const mid = Math.floor(n / 2);
             let lowerHalf, upperHalf;
             if (n % 2 !== 0) {
@@ -301,24 +314,17 @@
             return { min, q1, median, q3, max };
         }
 
-        // グラフを描画・更新する関数
         function drawGraph() {
             const groups = document.querySelectorAll('.data-group');
             const plotData = [];
 
-            // 各グループからデータを読み込む
             groups.forEach((group, index) => {
                 const name = group.querySelector('.series-name').value || `系統 ${index + 1}`;
                 const rawText = group.querySelector('.series-data').value;
-                
-                // スペース、タブ、改行、カンマなどで区切られたデータを配列化
                 const rawDataArray = rawText.trim().split(/[\s,]+/);
-                
-                // 5数要約の計算
                 const stats = calculateStats(rawDataArray);
                 
                 if (stats) {
-                    // 中学校数学の定義通りにヒゲを最小・最大まで伸ばすための指定
                     plotData.push({
                         type: 'box',
                         name: name,
@@ -327,8 +333,8 @@
                         q3: [stats.q3],
                         lowerfence: [stats.min],
                         upperfence: [stats.max],
-                        orientation: 'h', // 横向きの箱ひげ図
-                        boxpoints: false, // 外れ値のドットを表示しない（ヒゲを強制的にmin/maxにするため）
+                        orientation: 'h',
+                        boxpoints: false,
                         hovertemplate: 
                             `%{name}<br>` +
                             `最大値: %{upperfence}<br>` +
@@ -348,9 +354,9 @@
                 });
             }
 
-            // レイアウト（目盛り）の設定
             const minScale = document.getElementById('scale-min').value;
             const maxScale = document.getElementById('scale-max').value;
+            const stepScale = document.getElementById('scale-step').value;
             
             const layout = {
                 title: '箱ひげ図',
@@ -359,34 +365,37 @@
                     zeroline: false
                 },
                 yaxis: {
-                    autorange: 'reversed' // 上から順に系統を表示する
+                    autorange: 'reversed'
                 },
                 margin: { l: 120, r: 40, t: 60, b: 60 },
                 showlegend: false
             };
 
-            // 目盛りの手動設定がある場合
+            // 手動の範囲設定
             if (minScale !== '' && maxScale !== '') {
                 layout.xaxis.range = [Number(minScale), Number(maxScale)];
             } else if (minScale !== '') {
-                layout.xaxis.range = [Number(minScale), Number(minScale) + 10]; // 仮の幅
+                layout.xaxis.range = [Number(minScale), Number(minScale) + 10];
             } else if (maxScale !== '') {
                 layout.xaxis.range = [0, Number(maxScale)];
             }
 
-            // グラフの描画 (Plotly)
-            Plotly.newPlot('plotly-div', plotData, layout, {responsive: true, displayModeBar: false});
+            // 手動の目盛り間隔設定
+            if (stepScale !== '' && Number(stepScale) > 0) {
+                layout.xaxis.dtick = Number(stepScale);
+            }
+
+            Plotly.react('plotly-div', plotData, layout, {responsive: true, displayModeBar: false});
         }
 
-        // フルスクリーン（拡大表示）を切り替える関数
         function toggleFullscreen() {
             const graphWrapper = document.getElementById('graph-wrapper');
             if (!document.fullscreenElement) {
                 if (graphWrapper.requestFullscreen) {
                     graphWrapper.requestFullscreen();
-                } else if (graphWrapper.webkitRequestFullscreen) { // Safari対応
+                } else if (graphWrapper.webkitRequestFullscreen) {
                     graphWrapper.webkitRequestFullscreen();
-                } else if (graphWrapper.msRequestFullscreen) { // IE11
+                } else if (graphWrapper.msRequestFullscreen) {
                     graphWrapper.msRequestFullscreen();
                 }
             } else {
@@ -396,7 +405,6 @@
             }
         }
 
-        // フルスクリーン解除時にグラフのサイズを再計算させる
         document.addEventListener('fullscreenchange', () => {
             Plotly.Plots.resize('plotly-div');
         });
