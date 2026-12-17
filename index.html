@@ -229,7 +229,8 @@
                     </div>
                     <div class="scale-row">
                         <label>目盛り間隔:</label>
-                        <input type="number" id="scale-step" placeholder="自動" step="1" min="0.1" oninput="drawGraph()">
+                        <!-- min="0.1" を min="0" に修正し、スピンボタンで1ずつ増えるようにしました -->
+                        <input type="number" id="scale-step" placeholder="自動" step="1" min="0" oninput="drawGraph()">
                     </div>
                 </div>
                 <button onclick="drawGraph()">グラフを更新する</button>
@@ -321,7 +322,6 @@
                 const name = group.querySelector('.series-name').value || `系統 ${index + 1}`;
                 const rawText = group.querySelector('.series-data').value;
                 
-                // データが空の場合は処理をスキップ（0の目盛りに線が残る現象を防ぐ）
                 if (!rawText.trim()) return;
 
                 const rawDataArray = rawText.trim().split(/[\s,]+/);
@@ -331,7 +331,7 @@
                     plotData.push({
                         type: 'box',
                         name: name,
-                        y: [name], // Y軸のカテゴリとして系統名を指定（これで重ならずに並び、左に名前が出る）
+                        y: [name], 
                         q1: [stats.q1],
                         median: [stats.median],
                         q3: [stats.q3],
@@ -355,7 +355,7 @@
                 },
                 yaxis: {
                     autorange: 'reversed',
-                    type: 'category' // Y軸をカテゴリとして扱うよう明示
+                    type: 'category'
                 },
                 margin: { l: 120, r: 40, t: 60, b: 60 },
                 showlegend: false
