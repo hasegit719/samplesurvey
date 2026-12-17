@@ -6,6 +6,8 @@
     <title>箱ひげ図作成ツール (中3数学 標本調査)</title>
     <!-- グラフ描画用ライブラリ Plotly.js -->
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <!-- Plotly.js 日本語化ファイル（英語のラベルを日本語にするために追加） -->
+    <script src="https://cdn.plot.ly/plotly-locale-ja-latest.js"></script>
     <style>
         :root {
             --primary-color: #2c3e50;
@@ -215,11 +217,10 @@
             <button class="btn-outline" onclick="addDataGroup()">＋ 系統を追加する</button>
 
             <div class="controls">
-                <h2>目盛りの設定 (スピンボタンで即時反映)</h2>
+                <h2>目盛りの設定</h2>
                 <div class="scale-control-group">
                     <div class="scale-row">
                         <label>最小値:</label>
-                        <!-- oninputを追加し、step="1"でスピンボタンの増減を有効化 -->
                         <input type="number" id="scale-min" placeholder="自動" step="1" oninput="drawGraph()">
                     </div>
                     <div class="scale-row">
@@ -264,10 +265,8 @@
             div.innerHTML = `
                 <button class="btn-remove" onclick="removeDataGroup('group-${groupCount}')">削除</button>
                 <label>系統名 (クラス名など)</label>
-                <!-- oninputで名前変更時も即時反映 -->
                 <input type="text" class="series-name" value="${defaultName}" placeholder="例: 1組" oninput="drawGraph()">
                 <label>データ (スプレッドシートから列ごと貼り付け)</label>
-                <!-- oninputでデータ入力時も即時反映 -->
                 <textarea class="series-data" placeholder="ここにデータを貼り付けます&#10;(改行・スペース・カンマ区切り対応)" oninput="drawGraph()"></textarea>
             `;
             container.appendChild(div);
@@ -277,7 +276,7 @@
             const el = document.getElementById(id);
             if (el) {
                 el.remove();
-                drawGraph(); // 削除時にもグラフを更新
+                drawGraph();
             }
         }
 
@@ -334,14 +333,7 @@
                         lowerfence: [stats.min],
                         upperfence: [stats.max],
                         orientation: 'h',
-                        boxpoints: false,
-                        hovertemplate: 
-                            `%{name}<br>` +
-                            `最大値: %{upperfence}<br>` +
-                            `第3四分位数: %{q3}<br>` +
-                            `中央値: %{median}<br>` +
-                            `第1四分位数: %{q1}<br>` +
-                            `最小値: %{lowerfence}<extra></extra>`
+                        boxpoints: false
                     });
                 }
             });
@@ -371,7 +363,6 @@
                 showlegend: false
             };
 
-            // 手動の範囲設定
             if (minScale !== '' && maxScale !== '') {
                 layout.xaxis.range = [Number(minScale), Number(maxScale)];
             } else if (minScale !== '') {
@@ -380,12 +371,15 @@
                 layout.xaxis.range = [0, Number(maxScale)];
             }
 
-            // 手動の目盛り間隔設定
             if (stepScale !== '' && Number(stepScale) > 0) {
                 layout.xaxis.dtick = Number(stepScale);
             }
 
-            Plotly.react('plotly-div', plotData, layout, {responsive: true, displayModeBar: false});
+            Plotly.react('plotly-div', plotData, layout, {
+                responsive: true, 
+                displayModeBar: false,
+                locale: 'ja' 
+            });
         }
 
         function toggleFullscreen() {
